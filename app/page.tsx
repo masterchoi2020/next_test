@@ -1,69 +1,295 @@
-import Image from "next/image";
+"use client";
+
+import { useMemo, useState } from "react";
+import type { ChangeEvent, FocusEvent } from "react";
+
+// 원화 표시
+const formatWon = (value: number) => {
+  return new Intl.NumberFormat("ko-KR").format(value) + "원";
+};
+
+// 입력값 천 단위 쉼표 처리 (숫자 이외 문자는 제거)
+const formatNumber = (value: string) => {
+  const number = value.replace(/[^0-9]/g, "");
+
+  if (!number) return "";
+
+  return Number(number).toLocaleString("ko-KR");
+};
+
+// 쉼표 제거 후 숫자 변환
+const parseNumber = (value: string) => {
+  return Number(value.replace(/,/g, "")) || 0;
+};
 
 export default function Home() {
+  const [asset, setAsset] = useState("");
+  const [buyPrice, setBuyPrice] = useState("");
+  const [stopPrice, setStopPrice] = useState("");
+
+  // 입력창 클릭 시 기존 값은 유지하고 전체 선택 (바로 덮어쓰기 가능)
+  const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
+    e.target.select();
+  };
+
+  // 입력값 변경 시 쉼표 적용하여 state 저장
+  const handleChange =
+    (setValue: (value: string) => void) =>
+    (e: ChangeEvent<HTMLInputElement>) => {
+      setValue(formatNumber(e.target.value));
+    };
+
+  // state가 바뀔 때마다 브라우저에서 즉시 계산 (서버 불필요)
+  const result = useMemo(() => {
+    const assetAmount = parseNumber(asset);
+    const buy = parseNumber(buyPrice);
+    const stop = parseNumber(stopPrice);
+
+    // 최대 손실 가능 금액 (자산의 1%)
+    const maxLoss = Math.floor(assetAmount * 0.01);
+
+    // 1주당 리스크
+    const risk = buy - stop;
+
+    // 매수 가능 수량
+    const quantity =
+      assetAmount > 0 && buy > 0 && stop >= 0 && risk > 0
+        ? Math.floor(maxLoss / risk)
+        : 0;
+
+    return {
+      maxLoss,
+      risk,
+      quantity,
+      totalInvestment: quantity * buy,
+      totalRisk: quantity * risk,
+    };
+  }, [asset, buyPrice, stopPrice]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <main className="min-h-screen px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-3xl">
+        {/* Header */}
+        <header className="mb-10 text-center">
+          <div className="mb-4 inline-flex rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600">
+            INVESTMENT RISK CALCULATOR
+          </div>
+
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            주식 매수 수량 계산기
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="mt-3 text-sm text-slate-500 sm:text-base">
+            투자 자산과 손절 가격을 기준으로
+            <br className="sm:hidden" />
+            안전한 매수 가능 수량을 계산합니다.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        </header>
+
+        {/* Calculator */}
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/50 sm:p-8">
+          <div className="mb-7 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900">투자 정보 입력</h2>
+            <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+              RISK 1%
+            </span>
+          </div>
+
+          <div className="space-y-6">
+            {/* Asset */}
+            <div>
+              <label
+                htmlFor="asset"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
+                01. 총 투자 자산
+              </label>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px]">
+                <div className="relative">
+                  <input
+                    id="asset"
+                    type="text"
+                    inputMode="numeric"
+                    value={asset}
+                    onFocus={handleFocus}
+                    onChange={handleChange(setAsset)}
+                    placeholder="예: 1,000,000"
+                    className="input-field"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                    원
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                  <p className="text-xs font-medium text-blue-500">
+                    최대 손실 가능 금액 (1%)
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-blue-700">
+                    {formatWon(result.maxLoss)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Buy Price */}
+            <div>
+              <label
+                htmlFor="buyPrice"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
+                02. 매수 가격
+              </label>
+
+              <div className="relative">
+                <input
+                  id="buyPrice"
+                  type="text"
+                  inputMode="numeric"
+                  value={buyPrice}
+                  onFocus={handleFocus}
+                  onChange={handleChange(setBuyPrice)}
+                  placeholder="예: 12,000"
+                  className="input-field"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                  원
+                </span>
+              </div>
+            </div>
+
+            {/* Stop Price */}
+            <div>
+              <label
+                htmlFor="stopPrice"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
+                03. 손절 가격
+              </label>
+
+              <div className="relative">
+                <input
+                  id="stopPrice"
+                  type="text"
+                  inputMode="numeric"
+                  value={stopPrice}
+                  onFocus={handleFocus}
+                  onChange={handleChange(setStopPrice)}
+                  placeholder="예: 10,000"
+                  className="input-field"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                  원
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Risk */}
+          <div className="mt-8 rounded-2xl bg-slate-50 p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-600">
+                  04. 1주당 리스크
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  매수 가격 - 손절 가격
+                </p>
+              </div>
+
+              <p
+                className={`text-xl font-bold ${
+                  result.risk > 0 ? "text-rose-600" : "text-slate-400"
+                }`}
+              >
+                {formatWon(result.risk)}
+              </p>
+            </div>
+          </div>
+
+          {/* Result */}
+          <div className="mt-6 rounded-2xl bg-slate-900 p-6 text-white sm:p-8">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-slate-300">
+                최종 매수 가능 수량
+              </p>
+              <span className="rounded-lg bg-white/10 px-3 py-1 text-xs text-slate-300">
+                CALCULATED RESULT
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-baseline gap-2">
+              <span className="text-5xl font-bold tracking-tight text-white">
+                {result.quantity.toLocaleString("ko-KR")}
+              </span>
+              <span className="text-lg text-slate-300">주</span>
+            </div>
+
+            {buyPrice && stopPrice && result.risk <= 0 && (
+              <p className="mt-3 text-sm text-rose-300">
+                손절 가격은 매수 가격보다 낮아야 합니다.
+              </p>
+            )}
+
+            {result.risk > 0 && result.maxLoss < result.risk && (
+              <p className="mt-3 text-sm text-amber-300">
+                현재 리스크 기준으로 매수 가능한 수량은 0주입니다.
+              </p>
+            )}
+
+            <div className="my-6 h-px bg-white/10" />
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-slate-400">총 매수 금액</p>
+                <p className="mt-2 text-lg font-semibold">
+                  {formatWon(result.totalInvestment)}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-400">예상 최대 손실 금액</p>
+                <p className="mt-2 text-lg font-semibold text-rose-300">
+                  {formatWon(result.totalRisk)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Formula */}
+          <div className="mt-6 rounded-xl border border-slate-200 p-5">
+            <h3 className="text-sm font-bold text-slate-700">계산 방식</h3>
+
+            <div className="mt-4 space-y-3 text-sm text-slate-500">
+              <div className="flex justify-between gap-3">
+                <span>최대 손실 가능 금액</span>
+                <span className="font-semibold text-slate-700">자산 × 1%</span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span>1주당 리스크</span>
+                <span className="font-semibold text-slate-700">
+                  매수 가격 - 손절 가격
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span>매수 가능 수량</span>
+                <span className="font-semibold text-slate-700">
+                  최대 손실 금액 ÷ 리스크
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer className="mt-8 text-center text-xs leading-relaxed text-slate-400">
+          본 계산기는 입력된 가격을 기준으로 한 참고용 계산 도구입니다.
+          <br />
+          실제 거래에서는 수수료, 세금, 슬리피지 및 가격 변동이 발생할 수 있습니다.
+        </footer>
+      </div>
+    </main>
   );
 }
