@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -27,6 +28,9 @@ export default function Home() {
   const [buyPrice, setBuyPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
 
+  // [수정 1] 손실 허용 비율 추가 (기본값 1%)
+  const [riskPercent, setRiskPercent] = useState("1");
+
   // 입력창 클릭 시 기존 값은 유지하고 전체 선택 (바로 덮어쓰기 가능)
   const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
     e.target.select();
@@ -45,8 +49,11 @@ export default function Home() {
     const buy = parseNumber(buyPrice);
     const stop = parseNumber(stopPrice);
 
-    // 최대 손실 가능 금액 (자산의 1%)
-    const maxLoss = Math.floor(assetAmount * 0.01);
+    // [수정 1] 사용자가 설정한 손실 허용 비율 적용
+    const percent = Math.max(0, Number(riskPercent) || 0);
+
+    // 최대 손실 가능 금액 (기본 1%, 사용자 설정 가능)
+    const maxLoss = Math.floor(assetAmount * (percent / 100));
 
     // 1주당 리스크
     const risk = buy - stop;
@@ -57,14 +64,24 @@ export default function Home() {
         ? Math.floor(maxLoss / risk)
         : 0;
 
+    const totalInvestment = quantity * buy;
+    const totalRisk = quantity * risk;
+
+    // [수정 3] 매수가 대비 손절률 계산 (항상 음수)
+    const actualLossPercent =
+      buy > 0 && stop >= 0
+        ? ((stop - buy) / buy) * 100
+        : 0;
+
     return {
       maxLoss,
       risk,
       quantity,
-      totalInvestment: quantity * buy,
-      totalRisk: quantity * risk,
+      totalInvestment,
+      totalRisk,
+      actualLossPercent,
     };
-  }, [asset, buyPrice, stopPrice]);
+  }, [asset, buyPrice, stopPrice, riskPercent]);
 
   return (
     <main className="min-h-screen px-4 py-10 sm:px-6">
@@ -90,9 +107,23 @@ export default function Home() {
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/50 sm:p-8">
           <div className="mb-7 flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">투자 정보 입력</h2>
-            <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
-              RISK 1%
-            </span>
+
+            {/* [수정 1] 기존 고정 RISK 1% 배지를 직접 수정 가능한 입력창으로 변경 */}
+            <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2">
+              <span className="text-xs font-semibold text-slate-500">
+                RISK
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.1"
+                value={riskPercent}
+                onChange={(e) => setRiskPercent(e.target.value)}
+                className="w-12 bg-transparent text-right text-sm font-bold text-blue-600 outline-none"
+                aria-label="손실 허용 비율"
+              />
+              <span className="text-sm font-semibold text-slate-500">%</span>
+            </div>
           </div>
 
           <div className="space-y-6">
@@ -105,8 +136,9 @@ export default function Home() {
                 01. 총 투자 자산
               </label>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px]">
-                <div className="relative">
+              {/* [수정 2] 모바일에서도 투자 자산과 최대 손실 금액을 가로로 배치 */}
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(120px,180px)] gap-3">
+                <div className="relative min-w-0">
                   <input
                     id="asset"
                     type="text"
@@ -122,11 +154,11 @@ export default function Home() {
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                <div className="min-w-0 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 sm:px-4">
                   <p className="text-xs font-medium text-blue-500">
-                    최대 손실 가능 금액 (1%)
+                    최대 손실 가능 금액 ({riskPercent || 0}%)
                   </p>
-                  <p className="mt-1 text-lg font-bold text-blue-700">
+                  <p className="mt-1 text-base font-bold text-blue-700 sm:text-lg">
                     {formatWon(result.maxLoss)}
                   </p>
                 </div>
@@ -250,8 +282,12 @@ export default function Home() {
 
               <div>
                 <p className="text-xs text-slate-400">예상 최대 손실 금액</p>
+
+                {/* [수정 3] 예상 손실 금액 옆에 매수가 대비 손실률 표시 */}
                 <p className="mt-2 text-lg font-semibold text-rose-300">
-                  {formatWon(result.totalRisk)}
+                  {formatWon(result.totalRisk)} ({result.risk > 0 && buyPrice && stopPrice 
+                  ? result.actualLossPercent.toFixed(2) + "%"
+                  : "0.00%"})
                 </p>
               </div>
             </div>
@@ -264,7 +300,9 @@ export default function Home() {
             <div className="mt-4 space-y-3 text-sm text-slate-500">
               <div className="flex justify-between gap-3">
                 <span>최대 손실 가능 금액</span>
-                <span className="font-semibold text-slate-700">자산 × 1%</span>
+                <span className="font-semibold text-slate-700">
+                  자산 × {riskPercent || 0}%
+                </span>
               </div>
 
               <div className="flex justify-between gap-3">
