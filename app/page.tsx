@@ -88,12 +88,9 @@ export default function Home() {
       <div className="mx-auto max-w-3xl">
         {/* Header */}
         <header className="mb-10 text-center">
-          <div className="mb-4 inline-flex rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600">
-            INVESTMENT RISK CALCULATOR
-          </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            주식 매수 수량 계산기
+            주식 매수 수량 계산기(자금 관리)
           </h1>
 
           <p className="mt-3 text-sm text-slate-500 sm:text-base">
@@ -108,7 +105,7 @@ export default function Home() {
           <div className="mb-7 flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">투자 정보 입력</h2>
 
-            {/* [수정 1] 기존 고정 RISK 1% 배지를 직접 수정 가능한 입력창으로 변경 */}
+            {/* [수정] 클릭하면 기본값 1을 자동으로 지우고 새 값 입력 */}
             <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2">
               <span className="text-xs font-semibold text-slate-500">
                 RISK
@@ -118,7 +115,20 @@ export default function Home() {
                 min="0"
                 step="0.1"
                 value={riskPercent}
+                onFocus={(e) => {
+                  // 최초 클릭 시 기존 기본값 1을 지움
+                  if (riskPercent === "1") {
+                    setRiskPercent("");
+                  }
+                  e.target.select();
+                }}
                 onChange={(e) => setRiskPercent(e.target.value)}
+                onBlur={() => {
+                  // 아무 값도 입력하지 않고 벗어나면 기본값 1% 복원
+                  if (riskPercent === "") {
+                    setRiskPercent("1");
+                  }
+                }}
                 className="w-12 bg-transparent text-right text-sm font-bold text-blue-600 outline-none"
                 aria-label="손실 허용 비율"
               />
@@ -137,7 +147,7 @@ export default function Home() {
               </label>
 
               {/* [수정 2] 모바일에서도 투자 자산과 최대 손실 금액을 가로로 배치 */}
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(120px,180px)] gap-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(85px,120px)] gap-2 sm:grid-cols-[1fr_180px]">
                 <div className="relative min-w-0">
                   <input
                     id="asset"
@@ -154,11 +164,12 @@ export default function Home() {
                   </span>
                 </div>
 
-                <div className="min-w-0 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 sm:px-4">
-                  <p className="text-xs font-medium text-blue-500">
-                    최대 손실 가능 금액 ({riskPercent || 0}%)
+                {/* [수정] MaxLoss 금액과 원을 한 줄로 표시 */}
+                <div className="min-w-0 rounded-xl border border-blue-100 bg-blue-50 px-2 py-3 sm:px-4">
+                  <p className="text-xs font-medium text-blue-500 whitespace-nowrap">
+                    MaxLoss ({riskPercent || 0}%)
                   </p>
-                  <p className="mt-1 text-base font-bold text-blue-700 sm:text-lg">
+                  <p className="mt-1 text-sm font-bold text-blue-700 sm:text-lg whitespace-nowrap">
                     {formatWon(result.maxLoss)}
                   </p>
                 </div>
