@@ -90,7 +90,7 @@ export default function Home() {
         <header className="mb-10 text-center">
 
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            주식 매수 수량 계산기(자금 관리)
+            주식 매수 수량 계산기
           </h1>
 
           <p className="mt-3 text-sm text-slate-500 sm:text-base">
