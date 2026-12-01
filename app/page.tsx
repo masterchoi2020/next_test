@@ -28,10 +28,13 @@ export default function Home() {
   const [buyPrice, setBuyPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
 
-  // [수정 1] 손실 허용 비율 추가 (기본값 1%)
+  // 손실 허용 비율 (기본값 1%)
   const [riskPercent, setRiskPercent] = useState("1");
 
-  // 입력창 클릭 시 기존 값은 유지하고 전체 선택 (바로 덮어쓰기 가능)
+  // [추가] 익절 R 배수 (기본값 3R)
+  const [rewardR, setRewardR] = useState("3");
+
+  // 입력창 클릭 시 기존 값 전체 선택
   const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
     e.target.select();
   };
@@ -43,16 +46,16 @@ export default function Home() {
       setValue(formatNumber(e.target.value));
     };
 
-  // state가 바뀔 때마다 브라우저에서 즉시 계산 (서버 불필요)
+  // state가 바뀔 때마다 브라우저에서 즉시 계산
   const result = useMemo(() => {
     const assetAmount = parseNumber(asset);
     const buy = parseNumber(buyPrice);
     const stop = parseNumber(stopPrice);
 
-    // [수정 1] 사용자가 설정한 손실 허용 비율 적용
+    // 손실 허용 비율
     const percent = Math.max(0, Number(riskPercent) || 0);
 
-    // 최대 손실 가능 금액 (기본 1%, 사용자 설정 가능)
+    // 최대 손실 가능 금액
     const maxLoss = Math.floor(assetAmount * (percent / 100));
 
     // 1주당 리스크
@@ -67,10 +70,19 @@ export default function Home() {
     const totalInvestment = quantity * buy;
     const totalRisk = quantity * risk;
 
-    // [수정 3] 매수가 대비 손절률 계산 (항상 음수)
+    // 매수가 대비 손절률 계산
     const actualLossPercent =
       buy > 0 && stop >= 0
         ? ((stop - buy) / buy) * 100
+        : 0;
+
+    // [추가] 익절 R 배수 계산
+    const rMultiple = Math.max(0, Number(rewardR) || 0);
+
+    // [추가] 익절 가격 = 매수가 + (1주당 리스크 x R 배수)
+    const takeProfitPrice =
+      buy > 0 && risk > 0
+        ? Math.round(buy + risk * rMultiple)
         : 0;
 
     return {
@@ -80,8 +92,9 @@ export default function Home() {
       totalInvestment,
       totalRisk,
       actualLossPercent,
+      takeProfitPrice,
     };
-  }, [asset, buyPrice, stopPrice, riskPercent]);
+  }, [asset, buyPrice, stopPrice, riskPercent, rewardR]);
 
   return (
     <main className="min-h-screen px-4 py-10 sm:px-6">
@@ -105,7 +118,7 @@ export default function Home() {
           <div className="mb-7 flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">투자 정보 입력</h2>
 
-            {/* [수정] 클릭하면 기본값 1을 자동으로 지우고 새 값 입력 */}
+            {/* RISK 입력 */}
             <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2">
               <span className="text-xs font-semibold text-slate-500">
                 RISK
@@ -116,7 +129,6 @@ export default function Home() {
                 step="0.1"
                 value={riskPercent}
                 onFocus={(e) => {
-                  // 최초 클릭 시 기존 기본값 1을 지움
                   if (riskPercent === "1") {
                     setRiskPercent("");
                   }
@@ -124,7 +136,6 @@ export default function Home() {
                 }}
                 onChange={(e) => setRiskPercent(e.target.value)}
                 onBlur={() => {
-                  // 아무 값도 입력하지 않고 벗어나면 기본값 1% 복원
                   if (riskPercent === "") {
                     setRiskPercent("1");
                   }
@@ -146,7 +157,6 @@ export default function Home() {
                 01. 총 투자 자산
               </label>
 
-              {/* [수정 2] 모바일에서도 투자 자산과 최대 손실 금액을 가로로 배치 */}
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(85px,120px)] gap-2 sm:grid-cols-[1fr_180px]">
                 <div className="relative min-w-0">
                   <input
@@ -164,12 +174,12 @@ export default function Home() {
                   </span>
                 </div>
 
-                {/* [수정] MaxLoss 금액과 원을 한 줄로 표시 */}
-                <div className="min-w-0 rounded-xl border border-blue-100 bg-blue-50 px-2 py-3 sm:px-4">
-                  <p className="text-xs font-medium text-blue-500 whitespace-nowrap">
+                {/* [수정] MaxLoss 금액이 박스 밖으로 나오는 문제 해결 */}
+                <div className="min-w-0 overflow-hidden rounded-xl border border-blue-100 bg-blue-50 px-2 py-3 sm:px-4">
+                  <p className="whitespace-nowrap text-xs font-medium text-blue-500">
                     MaxLoss ({riskPercent || 0}%)
                   </p>
-                  <p className="mt-1 text-sm font-bold text-blue-700 sm:text-lg whitespace-nowrap">
+                  <p className="mt-1 break-all text-[clamp(0.65rem,2.5vw,1.125rem)] font-bold leading-tight text-blue-700">
                     {formatWon(result.maxLoss)}
                   </p>
                 </div>
@@ -229,24 +239,66 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Risk */}
-          <div className="mt-8 rounded-2xl bg-slate-50 p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-slate-600">
-                  04. 1주당 리스크
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  매수 가격 - 손절 가격
-                </p>
-              </div>
+          {/* Risk & Take Profit */}
+          <div className="mt-8 grid grid-cols-2 gap-3">
+
+            {/* 1주당 리스크 */}
+            <div className="min-w-0 rounded-2xl bg-slate-50 p-4 sm:p-5">
+              <p className="text-sm font-semibold text-slate-600">
+                04. 1주당 리스크 (1R)
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                매수 가격 - 손절 가격
+              </p>
 
               <p
-                className={`text-xl font-bold ${
+                className={`mt-4 break-all text-lg font-bold sm:text-xl ${
                   result.risk > 0 ? "text-rose-600" : "text-slate-400"
                 }`}
               >
                 {formatWon(result.risk)}
+              </p>
+            </div>
+
+            {/* [추가] 익절 가격 및 R 배수 설정 */}
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-rose-100 bg-rose-50 p-4 sm:p-5">
+
+              <div className="flex items-center gap-1">
+                <p className="whitespace-nowrap text-sm font-semibold text-rose-700">
+                  익절 가격 (
+                </p>
+
+                {/* R 배수 사용자 설정 */}
+                <input
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  value={rewardR}
+                  onFocus={(e) => {
+                    if (rewardR === "3") {
+                      setRewardR("");
+                    }
+                    e.target.select();
+                  }}
+                  onChange={(e) => setRewardR(e.target.value)}
+                  onBlur={() => {
+                    if (rewardR === "") {
+                      setRewardR("3");
+                    }
+                  }}
+                  className="w-8 min-w-0 border-b border-rose-300 bg-transparent text-center text-sm font-bold text-rose-700 outline-none"
+                  aria-label="익절 R 배수"
+                />
+
+                <p className="text-sm font-semibold text-rose-700">R)</p>
+              </div>
+
+              <p className="mt-1 text-xs text-rose-600">
+                리스크 × {rewardR || 0}R
+              </p>
+
+              <p className="mt-4 break-all text-lg font-bold leading-tight text-rose-700 sm:text-xl">
+                {formatWon(result.takeProfitPrice)}
               </p>
             </div>
           </div>
@@ -294,11 +346,12 @@ export default function Home() {
               <div>
                 <p className="text-xs text-slate-400">예상 최대 손실 금액</p>
 
-                {/* [수정 3] 예상 손실 금액 옆에 매수가 대비 손실률 표시 */}
                 <p className="mt-2 text-lg font-semibold text-rose-300">
-                  {formatWon(result.totalRisk)} ({result.risk > 0 && buyPrice && stopPrice 
-                  ? result.actualLossPercent.toFixed(2) + "%"
-                  : "0.00%"})
+                  {formatWon(result.totalRisk)} (
+                  {result.risk > 0 && buyPrice && stopPrice
+                    ? result.actualLossPercent.toFixed(2) + "%"
+                    : "0.00%"}
+                  )
                 </p>
               </div>
             </div>
@@ -310,16 +363,23 @@ export default function Home() {
 
             <div className="mt-4 space-y-3 text-sm text-slate-500">
               <div className="flex justify-between gap-3">
-                <span>최대 손실 가능 금액</span>
+                <span>최대 손실 가능액</span>
                 <span className="font-semibold text-slate-700">
                   자산 × {riskPercent || 0}%
                 </span>
               </div>
 
               <div className="flex justify-between gap-3">
-                <span>1주당 리스크</span>
+                <span>1주당 리스크 (1R)</span>
                 <span className="font-semibold text-slate-700">
                   매수 가격 - 손절 가격
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span>익절 가격</span>
+                <span className="font-semibold text-rose-700">
+                  매수 가격 + (1R × {rewardR || 0})
                 </span>
               </div>
 
