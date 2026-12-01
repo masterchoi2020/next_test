@@ -245,7 +245,7 @@ export default function Home() {
             {/* 1주당 리스크 */}
             <div className="min-w-0 rounded-2xl bg-slate-50 p-4 sm:p-5">
               <p className="text-sm font-semibold text-slate-600">
-                04. 1주당 리스크 (1R)
+                1주당 리스크 (1R)
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 매수 가격 - 손절 가격
@@ -265,7 +265,7 @@ export default function Home() {
 
               <div className="flex items-center gap-1">
                 <p className="whitespace-nowrap text-sm font-semibold text-rose-700">
-                  익절 가격 (
+                  04. 익절 가격 (
                 </p>
 
                 {/* R 배수 사용자 설정 */}
@@ -294,7 +294,7 @@ export default function Home() {
               </div>
 
               <p className="mt-1 text-xs text-rose-600">
-                리스크 × {rewardR || 0}R
+                매수 가격 + {rewardR || 0}R
               </p>
 
               <p className="mt-4 break-all text-lg font-bold leading-tight text-rose-700 sm:text-xl">
